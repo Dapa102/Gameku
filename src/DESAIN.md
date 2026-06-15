@@ -83,10 +83,25 @@ GameKu mengadopsi tampilan **dark theme** terinspirasi dari portal game modern s
 - Border-radius: 0.75rem
 
 ### Navigation
-- Left: Logo + nav links (Home, Games, Dashboard)
-- Center: Search bar (di halaman games)
-- Right: User dropdown (Profile, Scores, Favorites, Admin, Logout)
-- Mobile: Hamburger menu dengan slide-down
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ Logo  Games  Papan Skor  [Admin]     [🔔 2]  [👤 User ▼]  ☰   │
+└─────────────────────────────────────────────────────────────────┘
+```
+- Left: Logo + nav links (Games, Papan Skor, Admin for super_admin)
+- Center: Search bar (slide-down toggle)
+- Right: Notification bell (unread count badge) + User dropdown
+- User dropdown: Profil Publik, Profile, Riwayat Skor, Game Favorit, Logout
+- Mobile: Hamburger menu dengan slide-down (all links + user info)
+- Notification dropdown: daftar recent, "Tandai dibaca" link
+
+### Social Login Buttons
+```
+┌─────────────────┬─────────────────┐
+│  [Google]       │  [GitHub]       │  ← bg-white/5, hover:bg-white/10
+└─────────────────┴─────────────────┘
+```
+Muncul di halaman login dengan separator "Atau masuk dengan".
 
 ## Game Detail Page Layout
 
@@ -108,10 +123,73 @@ GameKu mengadopsi tampilan **dark theme** terinspirasi dari portal game modern s
 │  ┌ User A • 2m ago ┐                            │              │
 │  │ Komentar ....   │                            │              │
 │  └─────────────────┘                            │              │
+│  ... (pagination)                                │              │
 ├──────────────────────────────────────────────────┴──────────────┤
 │  Main Content (col-span-2)         Sidebar (col-span-1)        │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+### Perubahan dari versi sebelumnya:
+- Komentar menggunakan pagination (10 per halaman) dengan `{{ $comments->links() }}`
+- Avatar komentar jadi link ke profil publik
+- Flash message pencapaian muncul di atas konten (jika ada achievement baru)
+
+## User Profile Page Layout
+
+```
+┌─────────────────────────────┬───────────────────────────────────┐
+│   [👤 Avatar]              │  Pencapaian (N)                   │
+│   Nama User                 │  ┌────┐ ┌────┐ ┌────┐ ┌────┐   │
+│   Bio                       │  │🎯  │ │🏆  │ │💎  │ │🎮  │   │
+│   Bergabung 3 bulan lalu    │  │FS  │ │HS  │ │SM  │ │GE  │   │
+│                             │  └────┘ └────┘ └────┘ └────┘   │
+│  ┌───────┬───────┬───────┐  │                                   │
+│  │ Total │ Main  │ Fav   │  │  Skor Tertinggi                   │
+│  │ 15000 │   25  │   4   │  │  ┌ Game A  ████████████ 5000  ┐  │
+│  └───────┴───────┴───────┘  │  └ Game B  ████████████ 3000  ┘  │
+│                             │                                   │
+│  Profile Info (col-span-1)  │  Main Content (col-span-2)       │
+└─────────────────────────────┴───────────────────────────────────┘
+```
+
+## Leaderboard Global Page Layout
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  # │ Pemain      │ Game            │ Skor                       │
+├───┼─────────────┼─────────────────┼────────────────────────────┤
+│ 🥇│ 👤 Alice    │ Flappy Bird     │                    15,000  │
+│ 🥈│ 👤 Bob      │ Ular            │                    12,000  │
+│ 🥉│ 👤 Charlie  │ Catur           │                    10,000  │
+│ 4 │ 👤 Dave     │ Pesawat Tempur  │                     8,500  │
+│ ..│ ........... │ ............... │                     .....  │
+└───┴─────────────┴─────────────────┴────────────────────────────┘
+└──────────────────────────── pagination ────────────────────────┘
+```
+
+## Game Play + Multiplayer Layout
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ ← Back      Nama Game            Mode 2 Pemain                 │
+│             Mainkan langsung     ═══════════════════            │
+│                                  [Cari Lawan] [Buat Undangan] │
+│                                  Status: Mencari lawan...      │
+│ ┌─────────────────────────────────────────────────────────────┐│
+│ │                                                             ││
+│ │              [Game HTML5 iframe]                            ││
+│ │                                                             ││
+│ └─────────────────────────────────────────────────────────────┘│
+│                        🎮 x dimainkan                    [⛶]  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Multiplayer Lobby (Alpine.js)
+- State: searching / matched / waiting for invite
+- Tombol "Cari Lawan" → animasi pencarian, match setelah 2s (mock)
+- Tombol "Buat Undangan" → generate kode undangan
+- Saat matched → kirim postMessage ke iframe untuk mulai game
+- Tampilkan info player (Kamu vs Lawan)
 
 ## Admin Game Detail Page
 
@@ -141,6 +219,31 @@ GameKu mengadopsi tampilan **dark theme** terinspirasi dari portal game modern s
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+## Admin Categories Pages
+
+### Index
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ Nama         │ Slug       │ Jumlah Game │ Aksi                  │
+├──────────────┼───────────┼─────────────┼───────────────────────┤
+│ Strategi     │ strategi  │ 2           │ Edit  Hapus           │
+│ Aksi         │ aksi      │ 4           │ Edit  Hapus           │
+│ Teka-teki    │ teka-teki │ 1           │ Edit  Hapus           │
+└──────────────┴───────────┴─────────────┴───────────────────────┘
+└────────────────────────── pagination ──────────────────────────┘
+```
+
+### Create / Edit
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ Nama Kategori    [________________________]                    │
+│ Deskripsi        [                        ]                    │
+│                  [                        ]                    │
+│                                                               │
+│ [Simpan]  [Batal]                                              │
+└─────────────────────────────────────────────────────────────────┘
+```
+
 ## Game Design (HTML5 Canvas Games)
 
 ### Pola Umum
@@ -164,6 +267,7 @@ function gameLoop() {
 - **BGM**: `?audio=` parameter dari iframe, auto-play setelah klik pertama
 - **Score submission**: `POST /api/game/score` dengan `auth_token`
 - **Back**: Tombol "Keluar" panggil `window.top.history.back()`
+- **Multiplayer** (Catur & Tinju): Kirim gerakan via `postMessage` ke parent → Pusher → lawan
 
 ### Daftar Game & Kontrol
 
@@ -172,25 +276,27 @@ function gameLoop() {
 | Tebak Warna | Klik warna | - | Tebak warna dari RGB |
 | Ular | ↑↓←→ | - | Makan makanan, jangan nabrak |
 | Flappy Bird | SPACE / Click | - | Terbang lewati pipa |
-| Catur | Klik + klik | - | Skakmat lawan / AI |
+| Catur | Klik + klik | - / WebSocket | Skakmat lawan / AI |
 | Pesawat Tempur | WASD + SPACE | - | Tembak musuh, jaga HP |
-| Tinju | WASD + SPACE | ↑↓←→ + ENTER / AI | KO lawan |
+| Tinju | WASD + SPACE | ↑↓←→ + ENTER / WebSocket / AI | KO lawan |
 
 ### Snapshot Detail Game
 
-| Game | Teknologi | AI? | HP? | Level? |
-|------|-----------|-----|-----|--------|
-| Tebak Warna | Canvas + DOM | - | - | Ya (6 tingkat) |
-| Ular | Canvas | - | - | Ya (speed ↑) |
-| Flappy Bird | Canvas | - | - | Ya (gravity ↑) |
-| Catur | Canvas | Ya (random) | - | - |
-| Pesawat Tempur | Canvas | Ya | Ya (bar) | - |
-| Tinju | Canvas | Ya (state machine) | Ya (bar + block durability) | - |
+| Game | Teknologi | AI? | Multiplayer? | HP? | Level? |
+|------|-----------|-----|-------------|-----|--------|
+| Tebak Warna | Canvas + DOM | - | - | - | Ya (6 tingkat) |
+| Ular | Canvas | - | - | - | Ya (speed ↑) |
+| Flappy Bird | Canvas | - | - | - | Ya (gravity ↑) |
+| Catur | Canvas | Ya (random) | ✅ Pusher | - | - |
+| Pesawat Tempur | Canvas | Ya | - | Ya (bar) | - |
+| Tinju | Canvas | Ya (state machine) | ✅ Pusher | Ya (bar + block durability) | - |
 
 ## Mobile & Responsive
 
 - **Games.index**: Grid 1→2→3 kolom (mobile→tablet→desktop)
 - **Games.show**: Stack vertikal di mobile, sidebar geser ke bawah
-- **Navigation**: Mobile hamburger menu
-- **Game iframe**: 100% width, aspect-ratio, touch controls di game tertentu
+- **Navigation**: Mobile hamburger menu dengan semua link (Games, Papan Skor, Admin)
+- **User profile**: Grid collapse jadi stack vertikal di mobile
+- **Leaderboard**: Table dengan horizontal scroll di mobile
 - **Admin**: Table horizontal scroll di mobile
+- **Game iframe**: 100% width, aspect-ratio, touch controls di game tertentu

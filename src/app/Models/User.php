@@ -19,9 +19,13 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     protected $fillable = [
         'avatar_url',
+        'avatar',
         'name',
         'email',
         'password',
+        'provider',
+        'provider_id',
+        'bio',
     ];
 
     protected $hidden = [
@@ -76,6 +80,12 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function comments()
     {
         return $this->hasMany(Comment::class);
+    }
+
+    public function achievements()
+    {
+        return $this->belongsToMany(Achievement::class, 'user_achievements')
+            ->withPivot('unlocked_at');
     }
 
     public function isSuperAdmin(): bool

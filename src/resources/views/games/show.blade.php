@@ -98,7 +98,7 @@
                             <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
                             </svg>
-                            Komentar ({{ $game->comments->count() }})
+                            Komentar ({{ $comments->total() }})
                         </h3>
 
                         {{-- Comment Form --}}
@@ -117,14 +117,22 @@
 
                         {{-- Comments List --}}
                         <div id="comments-list" class="space-y-4">
-                            @forelse($game->comments as $comment)
+                            @forelse($comments as $comment)
                                 <div class="flex gap-3 bg-white/5 rounded-xl p-4">
-                                    <div class="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-sm font-bold text-accent-light shrink-0">
-                                        {{ strtoupper(substr($comment->user->name, 0, 1)) }}
-                                    </div>
+                                    <a href="{{ route('users.show', $comment->user) }}" class="shrink-0">
+                                        @php
+                                            $commentAvatar = $comment->user->avatar ?? $comment->user->avatar_url ?? null;
+                                        @endphp
+                                        <div class="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-sm font-bold text-accent-light hover:text-accent transition-colors overflow-hidden"
+                                             @if($commentAvatar) style="background-image: url('{{ $commentAvatar }}'); background-size: cover; background-position: center;" @endif>
+                                            @if(!$commentAvatar)
+                                                {{ strtoupper(substr($comment->user->name, 0, 1)) }}
+                                            @endif
+                                        </div>
+                                    </a>
                                     <div class="flex-1 min-w-0">
                                         <div class="flex items-center justify-between gap-2">
-                                            <span class="text-sm font-semibold text-white">{{ $comment->user->name }}</span>
+                                            <a href="{{ route('users.show', $comment->user) }}" class="text-sm font-semibold text-white hover:text-accent-light transition-colors">{{ $comment->user->name }}</a>
                                             <span class="text-xs text-gray-500 shrink-0">{{ $comment->created_at->diffForHumans() }}</span>
                                         </div>
                                         <p class="text-sm text-gray-400 mt-1">{{ $comment->comment }}</p>
@@ -133,6 +141,9 @@
                             @empty
                                 <p id="no-comments" class="text-gray-500 text-sm text-center py-4">Belum ada komentar. Jadilah yang pertama!</p>
                             @endforelse
+                            <div class="pt-4">
+                                {{ $comments->links() }}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -302,8 +313,13 @@
                         if (data.comment) {
                             const div = document.createElement('div');
                             div.className = 'flex gap-3 bg-white/5 rounded-xl p-4';
+                            const avatar = data.comment.user.avatar || data.comment.user.avatar_url;
+                            const avatarStyle = avatar ? `style="background-image: url('${avatar}'); background-size: cover; background-position: center;"` : '';
+                            const avatarContent = avatar ? '' : data.comment.user.name[0].toUpperCase();
                             div.innerHTML = `
-                                <div class="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-sm font-bold text-accent-light shrink-0">${data.comment.user.name[0].toUpperCase()}</div>
+                                <a href="/users/${data.comment.id}" class="shrink-0">
+                                    <div class="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-sm font-bold text-accent-light overflow-hidden" ${avatarStyle}>${avatarContent}</div>
+                                </a>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-sm font-semibold text-white">${data.comment.user.name}</span>

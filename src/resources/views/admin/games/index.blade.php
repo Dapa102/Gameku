@@ -2,12 +2,17 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-white">Admin - Daftar Game</h1>
-                <p class="text-gray-400 text-sm mt-1">Kelola semua game di platform</p>
+                <h1 class="text-2xl md:text-3xl font-bold text-white">Admin</h1>
+                <p class="text-gray-400 text-sm mt-1">Kelola game dan kategori platform</p>
             </div>
-            <a href="{{ route('admin.games.create') }}" class="btn-primary !px-4 !py-2 text-sm">
-                + Tambah Game
-            </a>
+            <div class="flex items-center gap-3">
+                <a href="{{ route('admin.categories.index') }}" class="btn-ghost !px-4 !py-2 text-sm {{ request()->routeIs('admin.categories.*') ? 'text-white bg-white/10' : '' }}">
+                    Kategori
+                </a>
+                <a href="{{ route('admin.games.create') }}" class="btn-primary !px-4 !py-2 text-sm">
+                    + Tambah Game
+                </a>
+            </div>
         </div>
     </x-slot>
 

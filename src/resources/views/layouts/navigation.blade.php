@@ -15,6 +15,13 @@
                         </svg>
                         Game
                     </a>
+                    <a href="{{ route('leaderboard') }}"
+                       class="btn-ghost text-sm {{ request()->routeIs('leaderboard') ? 'text-white bg-white/10' : '' }}">
+                        <svg class="w-4 h-4 mr-1.5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                        Papan Skor
+                    </a>
                     @auth
                         @if(auth()->user()?->isSuperAdmin())
                             <a href="{{ route('admin.games.index') }}"
@@ -39,6 +46,65 @@
                 </button>
 
                 @auth
+                    <div x-data="{ notifOpen: false }" class="relative">
+                        <button @click="notifOpen = !notifOpen; if(notifOpen) fetch('{{ route('notifications.read') }}?_='+Date.now()).then(() => $el.querySelector('span')?.remove())" @click.away="notifOpen = false"
+                                class="btn-ghost p-2 rounded-lg relative">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            @php $unreadCount = auth()->user()->unreadNotifications->count(); @endphp
+                            @if($unreadCount > 0)
+                                <span class="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-red-500 to-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-lg shadow-red-500/30">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>
+                            @endif
+                        </button>
+
+                        <div x-show="notifOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-200"
+                             x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                             class="absolute right-0 mt-3 w-96 bg-surface border border-white/10 rounded-2xl shadow-2xl z-50 max-h-96 overflow-y-auto">
+                            <div class="px-5 py-4 border-b border-white/10">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-accent/15 flex items-center justify-center">
+                                        <svg class="w-4 h-4 text-accent-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-sm font-semibold text-white">Notifikasi</span>
+                                </div>
+                            </div>
+                            @forelse(auth()->user()->notifications()->latest()->take(10)->get() as $notification)
+                                <div class="px-5 py-4 hover:bg-white/[0.02] transition-colors border-b border-white/[0.04] last:border-b-0 group">
+                                    <div class="flex items-start gap-3.5">
+                                        <div class="shrink-0 w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center text-lg">🏆</div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm text-white leading-snug">{{ $notification->data['message'] ?? 'Notifikasi' }}</p>
+                                            <div class="flex items-center gap-2 mt-1.5">
+                                                <span class="text-[11px] text-gray-500">{{ $notification->created_at->diffForHumans() }}</span>
+                                                @if(is_null($notification->read_at))
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @if(is_null($notification->read_at))
+                                            <button onclick="event.stopPropagation(); fetch('{{ route('notifications.read', $notification->id) }}?_='+Date.now()).then(r => r.ok && this.closest('.group').remove())"
+                                                    class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-[11px] text-accent-light/60 hover:text-accent-light font-medium mt-1">
+                                                Tandai telah dibaca
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="flex flex-col items-center justify-center py-12 px-6">
+                                    <div class="w-14 h-14 rounded-2xl bg-white/[0.03] flex items-center justify-center mb-4">
+                                        <svg class="w-7 h-7 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                                    </div>
+                                    <p class="text-sm text-gray-500 font-medium">Belum ada notifikasi</p>
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
                     <x-dropdown align="right" width="56">
                         <x-slot name="trigger">
                             <button class="flex items-center gap-2 btn-ghost p-1.5 rounded-lg">
@@ -57,6 +123,12 @@
                                 <p class="text-sm font-medium text-white">{{ Auth::user()->name }}</p>
                                 <p class="text-xs text-gray-400">{{ Auth::user()->email }}</p>
                             </div>
+                            <x-dropdown-link :href="route('users.show', auth()->user())" class="flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                Profil Publik
+                            </x-dropdown-link>
                             <x-dropdown-link :href="route('profile.edit')" class="flex items-center gap-2">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
@@ -128,6 +200,9 @@
             <a href="{{ route('games.index') }}" class="block btn-ghost text-sm w-full text-left {{ request()->routeIs('games.*') ? 'text-white bg-white/10' : '' }}">
                 Game
             </a>
+            <a href="{{ route('leaderboard') }}" class="block btn-ghost text-sm w-full text-left {{ request()->routeIs('leaderboard') ? 'text-white bg-white/10' : '' }}">
+                Papan Skor
+            </a>
             @auth
                 @if(auth()->user()?->isSuperAdmin())
                     <a href="{{ route('admin.games.index') }}" class="block btn-ghost text-sm w-full text-left {{ request()->routeIs('admin.*') ? 'text-white bg-white/10' : '' }}">
@@ -149,6 +224,7 @@
                     </div>
                 </div>
                 <div class="space-y-1">
+                    <a href="{{ route('users.show', auth()->user()) }}" class="block btn-ghost text-sm w-full text-left">Profil Publik</a>
                     <a href="{{ route('profile.edit') }}" class="block btn-ghost text-sm w-full text-left">Profile</a>
                     <a href="{{ route('profile.scores') }}" class="block btn-ghost text-sm w-full text-left">Riwayat Skor</a>
                     <a href="{{ route('profile.favorites') }}" class="block btn-ghost text-sm w-full text-left">Game Favorit</a>

@@ -20,6 +20,8 @@
 │  ├─ Laravel 12                                               │
 │  ├─ app/Http/Controllers/  (Web + Admin + API)              │
 │  ├─ app/Models/            (Eloquent ORM)                   │
+│  ├─ app/Services/          (Multiplayer, Achievement logic) │
+│  ├─ app/Notifications/     (Database notifications)         │
 │  ├─ resources/views/       (Blade + Tailwind)               │
 │  ├─ routes/                (web.php, api.php, auth.php)     │
 │  └─ Filament Panel         (Admin UI via /admin)            │
@@ -30,6 +32,8 @@
 │  ├─ users, categories, games                                 │
 │  ├─ ratings, favorites, comments, game_scores               │
 │  ├─ play_histories, personal_access_tokens                  │
+│  ├─ achievements, user_achievements                          │
+│  ├─ notifications                                           │
 │  └─ Spatie: permissions, roles, activity_log                │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -44,12 +48,18 @@ Semua route web (session-based auth via Breeze):
 |--------|-----------|--------|
 | `/` | guest | Halaman utama |
 | `/games` | guest | Katalog game + detail + play |
+| `/leaderboard` | guest | Leaderboard global (pagination) |
+| `/users/{user}` | guest | Profil publik pengguna |
 | `/games/{game}/rate` | auth | Rating AJAX |
 | `/games/{game}/favorite` | auth | Favorit AJAX |
 | `/games/{game}/comment` | auth | Komentar AJAX |
+| `/notifications/read` | auth | Tandai semua notifikasi dibaca |
+| `/auth/{provider}` | guest | Redirect social login (Google/GitHub) |
+| `/auth/{provider}/callback` | guest | Callback social login |
 | `/dashboard` | auth+verified | Dashboard user |
 | `/profile` | auth | Edit profil, riwayat skor, favorit |
 | `/admin/games` | auth+role:super_admin | CRUD + detail game |
+| `/admin/categories` | auth+role:super_admin | CRUD kategori |
 | `/admin/users` | auth+role:super_admin | Manajemen user |
 
 ### API Routes (`routes/api.php`)
@@ -74,6 +84,9 @@ API stateless (token-based via Sanctum):
 Web (Blade):
   Login → Session (Breeze) → auth middleware → Controller → View
 
+Social Login:
+  /auth/google → Google OAuth → callback → create/find user → login
+
 API (Game):
   Login → POST /api/login → Token (Sanctum) → localStorage
   → fetch() with Bearer token → auth:sanctum → JSON response
@@ -83,12 +96,16 @@ API (Game):
 
 ```
 users
-├─ id, name, email, password, avatar_url, theme, theme_color
+├─ id, name, email, password, avatar_url, avatar, theme, theme_color
+├─ provider, provider_id (socialite)
+├─ bio
 ├─ hasMany → game_scores
 ├─ hasMany → ratings
 ├─ hasMany → favorites
 ├─ hasMany → comments
-└─ hasMany → play_histories
+├─ hasMany → play_histories
+├─ belongsToMany → achievements (pivot: user_achievements)
+└─ morphMany → notifications
 
 categories
 ├─ id, name, slug, description
@@ -124,6 +141,19 @@ game_scores
 play_histories
 ├─ user_id, game_id, played_at
 └─ indexes on: user_id, game_id
+
+achievements
+├─ id, name, slug (unique), description, icon, category, threshold
+└─ belongsToMany → users (pivot: user_achievements)
+
+user_achievements
+├─ user_id, achievement_id, unlocked_at
+└─ timestamps
+
+notifications
+├─ id, type, notifiable_type, notifiable_id, data (JSON)
+├─ read_at, created_at, updated_at
+└─ morphMany on User
 ```
 
 ## Struktur Direktori
@@ -135,30 +165,41 @@ src/
 │   ├── Exceptions/              # Exception handler
 │   ├── Http/
 │   │   ├── Controllers/
-│   │   │   ├── Admin/           # Admin CRUD controllers
+│   │   │   ├── Admin/           # Admin CRUD controllers (Game, Category, User)
 │   │   │   ├── Api/             # REST API controllers
-│   │   │   ├── Auth/            # Breeze auth controllers
-│   │   │   └── *.php            # Web controllers
+│   │   │   ├── Auth/            # Breeze + Socialite auth controllers
+│   │   │   └── *.php            # Web controllers (Game, Profile, UserProfile, Notifications)
 │   │   ├── Middleware/           # CheckRole, etc
 │   │   └── Requests/            # Form requests
-│   ├── Models/                  # Eloquent models (8)
+│   ├── Models/                  # Eloquent models (10+)
+│   ├── Notifications/           # AchievementUnlocked, etc
 │   ├── Policies/                # Authorization policies
 │   ├── Providers/               # Service + Filament providers
+│   ├── Services/                # MultiplayerService, AchievementService
 │   └── View/Components/         # Blade components
 ├── config/                      # Laravel + package configs
 ├── database/
 │   ├── factories/               # Model factories
-│   ├── migrations/              # 17 migration files
-│   └── seeders/                 # 5 seeders
+│   ├── migrations/              # ~19 migration files
+│   └── seeders/                 # 6 seeders (+ AchievementSeeder)
 ├── public/
 │   ├── game-files/              # 6 HTML5 game folders
 │   └── storage/                 # Symlink → storage/app/public
 ├── resources/
 │   ├── css/                     # Tailwind + Filament CSS
 │   ├── js/                      # Alpine.js, app bootstrap
-│   └── views/                   # Blade templates (40+)
+│   └── views/                   # Blade templates (45+)
+│       ├── admin/
+│       │   ├── categories/      # CRUD views
+│       │   ├── games/           # CRUD + detail views
+│       │   └── users/           # User management views
+│       ├── auth/                # Login (with social buttons), register
+│       ├── games/               # Index, show, play views
+│       ├── layouts/             # Navigation (with notif bell + leaderboard link)
+│       ├── profile/             # Edit, scores, favorites
+│       └── users/               # Public profile
 ├── routes/
-│   ├── web.php                  # ~22 routes
+│   ├── web.php                  # ~30 routes
 │   ├── api.php                  # ~11 routes
 │   ├── auth.php                 # Breeze auth routes
 │   └── console.php              # Artisan routes
@@ -192,11 +233,35 @@ docker-compose.yml
 ```
 1. User klik "Mainkan" → GET /games/{slug}/play
 2. Controller increment play_count + catat play_history
-3. Render view games.play → iframe src="/game-files/{folder}/index.html?audio={audio_url}"
-4. Game HTML5 berjalan di iframe, bisa fullscreen
-5. Saat game over → game panggil POST /api/game/score dengan auth_token
-6. Skor tersimpan → leaderboard terupdate
-7. BGM otomatis play setelah user pertama kali klik (auto-play policy)
+3. Controller cek achievement (first score, play count, dll)
+4. Render view games.play → iframe src="/game-files/{folder}/index.html?audio={audio_url}"
+5. Game HTML5 berjalan di iframe, bisa fullscreen
+6. Saat game over → game panggil POST /api/game/score dengan auth_token
+7. Skor tersimpan → leaderboard terupdate
+8. BGM otomatis play setelah user pertama kali klik (auto-play policy)
+```
+
+## Alur Multiplayer
+
+```
+1. User buka game Catur/Tinju → play view dengan lobby multiplayer
+2. Klik "Cari Lawan" → JavaScript cari match (Pusher presence channel)
+3. Saat match ditemukan → kedua player terhubung
+4. Gerakan game dikirim via Pusher private channel
+5. Tiap gerakan diterima → update FEN/state → render ulang
+6. Game over → skor disubmit seperti biasa
+```
+
+## Alur Achievement & Notifikasi
+
+```
+1. User melakukan aksi (main game, rate, favorit, komentar)
+2. Controller panggil AchievementService::checkAndUnlock()
+3. Jika memenuhi threshold → attach pivot + kirim AchievementUnlocked notification
+4. Notification tersimpan di tabel notifications (database channel)
+5. Navbar bell icon tampilkan unread count badge
+6. Dropdown notifikasi tampilkan daftar recent notifications
+7. Klik "Tandai dibaca" → markAsRead
 ```
 
 ## Keamanan
@@ -204,6 +269,7 @@ docker-compose.yml
 - **Session**: Encrypted, database driver, 120 menit lifetime
 - **API**: Sanctum token-based, hash token di database
 - **Roles**: Spatie permission, middleware `role:super_admin`
+- **Social Login**: OAuth 2.0 via Google/GitHub, CSRF protection
 - **File Upload**: Validasi tipe (`jpg,png,webp` / `mp3,wav,ogg`), max size (2MB / 5MB)
 - **CSRF**: Token via meta tag untuk semua POST AJAX
 - **SQL Injection**: Eloquent ORM (parameter binding)
