@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#1a1a2e;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.game{text-align:center;padding:20px}
+h1{font-size:24px;margin-bottom:10px;color:#fbbf24}
+.score{font-size:18px;margin-bottom:10px;color:#fff}
+canvas{background:#38bdf8;border-radius:12px;display:block;margin:0 auto;border:2px solid #fbbf24}
+.info{font-size:14px;color:#aaa;margin:10px 0}
+.btn{background:#fbbf24;color:#1a1a2e;border:none;padding:10px 25px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;transition:background .3s}
+.btn:hover{background:#f59e0b}
+#gameOver{display:none;margin-top:15px}
+#gameOver h2{color:#f87171;margin-bottom:10px}
+#loginMsg{font-size:12px;color:#666;margin-top:10px}
+@media(max-width:500px){canvas{width:300px;height:450px}}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>🐦 Flappy Bird</h1>
+<div class="score">Skor: <span id="scoreDisplay">0</span></div>
+<p class="info">Tekan SPASI / Tap layar untuk terbang</p>
+<canvas id="gameCanvas" width="320" height="480"></canvas>
+<div id="gameOver">
+    <h2>Game Over!</h2>
+    <p>Skor Akhir: <span id="finalScore">0</span></p>
+    <p>Skor Tertinggi: <span id="highScore">0</span></p>
+    <button class="btn" onclick="initGame()">Main Lagi</button>
+    <button class="btn" style="background:#64748b" onclick="window.top.history.back()">Keluar</button>
+</div>
+<p id="loginMsg"></p>
+</div>
+<script>
+// Audio BGM support
+const audioUrl = new URLSearchParams(window.location.search).get('audio');
+let bgm = null;
+let isMuted = false;
+if (audioUrl) {
+    bgm = new Audio(audioUrl);
+    bgm.loop = true;
+    bgm.volume = 0.3;
+    document.addEventListener('click', () => { if (bgm && bgm.paused) bgm.play(); }, { once: true });
+}
+function toggleMute() {
+    isMuted = !isMuted;
+    if (bgm) { bgm.muted = isMuted; bgm[isMuted ? 'pause' : 'play'](); }
+}
+
+const GAME_ID = 3;
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreSpan = document.getElementById('scoreDisplay');
+const finalScoreSpan = document.getElementById('finalScore');
+const highScoreSpan = document.getElementById('highScore');
+const gameOverDiv = document.getElementById('gameOver');
+const loginMsg = document.getElementById('loginMsg');
+
+const GRAVITY = 0.4;
+const JUMP = -6;
+const PIPE_WIDTH = 50;
+const PIPE_GAP = 120;
+const PIPE_SPEED = 2.5;
+
+let bird, pipes, score, gameRunning, frameCount, highScore;
+
+function checkLogin() {
+    const token = localStorage.getItem('auth_token');
+    loginMsg.textContent = token ? 'Skor akan disimpan otomatis' : 'Login untuk menyimpan skor';
+}
+
+function initGame() {
+    bird = {x: 60, y: 200, vy: 0, width: 30, height: 22, angle: 0};
+    pipes = [];
+    score = 0;
+    frameCount = 0;
+    gameRunning = true;
+    highScore = parseInt(localStorage.getItem('flappy_high')) || 0;
+    highScoreSpan.textContent = highScore;
+    gameOverDiv.style.display = 'none';
+    scoreSpan.textContent = '0';
+
+    checkLogin();
+    requestAnimationFrame(gameLoop);
+}
+
+function addPipe() {
+    const minY = 60;
+    const maxY = canvas.height - PIPE_GAP - 60;
+    const topHeight = Math.floor(Math.random() * (maxY - minY) + minY);
+    pipes.push({
+        x: canvas.width,
+        topHeight: topHeight,
+        bottomY: topHeight + PIPE_GAP,
+        scored: false
+    });
+}
+
+function update() {
+    if (!gameRunning) return;
+
+    frameCount++;
+
+    // Add pipes
+    if (frameCount % 90 === 0) addPipe();
+
+    // Bird physics
+    bird.vy += GRAVITY;
+    bird.y += bird.vy;
+    bird.angle = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, bird.vy * 0.1));
+
+    // Collision with ground/ceiling
+    if (bird.y > canvas.height - bird.height || bird.y < 0) {
+        gameOver();
+        return;
+    }
+
+    // Move pipes
+    pipes.forEach(p => p.x -= PIPE_SPEED);
+    pipes = pipes.filter(p => p.x > -PIPE_WIDTH);
+
+    // Collision with pipes + score
+    for (const p of pipes) {
+        // Pipe collision
+        if (bird.x + bird.width > p.x && bird.x < p.x + PIPE_WIDTH) {
+            if (bird.y < p.topHeight || bird.y + bird.height > p.bottomY) {
+                gameOver();
+                return;
+            }
+        }
+        // Score
+        if (!p.scored && p.x + PIPE_WIDTH < bird.x) {
+            p.scored = true;
+            score++;
+            scoreSpan.textContent = score;
+        }
+    }
+}
+
+function draw() {
+    // Sky gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, '#38bdf8');
+    grad.addColorStop(1, '#7dd3fc');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Ground
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height - 20);
+    ctx.lineTo(canvas.width, canvas.height - 20);
+    ctx.stroke();
+
+    // Clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(80, 80, 30, 0, Math.PI * 2);
+    ctx.arc(110, 70, 25, 0, Math.PI * 2);
+    ctx.arc(140, 80, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(700 + Math.sin(frameCount * 0.01) * 50, 100, 25, 0, Math.PI * 2);
+    ctx.arc(730, 90, 20, 0, Math.PI * 2);
+    ctx.arc(760, 100, 25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pipes
+    pipes.forEach(p => {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(p.x, 0, PIPE_WIDTH, p.topHeight);
+        ctx.fillRect(p.x, p.bottomY, PIPE_WIDTH, canvas.height - p.bottomY);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(p.x - 3, p.topHeight - 20, PIPE_WIDTH + 6, 20);
+        ctx.fillRect(p.x - 3, p.bottomY, PIPE_WIDTH + 6, 20);
+    });
+
+    // Bird (simplified as circle with wing)
+    ctx.save();
+    ctx.translate(bird.x + bird.width / 2, bird.y + bird.height / 2);
+    ctx.rotate(bird.angle);
+
+    // Body
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(0, 0, bird.width / 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wing
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.ellipse(-3, 5, 10, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(8, -4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(10, -4, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beak
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(14, -1);
+    ctx.lineTo(24, 0);
+    ctx.lineTo(14, 3);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Score
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 24px Arial';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3;
+    ctx.textAlign = 'center';
+    ctx.strokeText(score, canvas.width / 2, 40);
+    ctx.fillText(score, canvas.width / 2, 40);
+}
+
+function gameLoop() {
+    update();
+    draw();
+    if (gameRunning) {
+        requestAnimationFrame(gameLoop);
+    }
+}
+
+function gameOver() {
+    gameRunning = false;
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('flappy_high', highScore.toString());
+        highScoreSpan.textContent = highScore;
+    }
+    finalScoreSpan.textContent = score;
+    gameOverDiv.style.display = 'block';
+    submitScore(score);
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (gameRunning) {
+            bird.vy = JUMP;
+        }
+    }
+});
+
+canvas.addEventListener('click', () => {
+    if (gameRunning) bird.vy = JUMP;
+});
+
+canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (gameRunning) bird.vy = JUMP;
+});
+
+function submitScore(finalScore) {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return;
+    fetch('/api/game/score', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            game_id: GAME_ID,
+            score: finalScore,
+            metadata: { high_score: highScore }
+        })
+    }).catch(() => {});
+}
+
+initGame();
+</script>
+</body>
+</html>

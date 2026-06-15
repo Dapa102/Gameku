@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tebak Warna</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#1a1a2e;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.game{text-align:center;padding:20px;max-width:500px;width:100%}
+h1{font-size:24px;margin-bottom:10px;color:#e94560}
+.score{font-size:18px;margin-bottom:20px;color:#0f3460;background:#e94560;display:inline-block;padding:8px 20px;border-radius:20px;color:#fff}
+.color-box{width:200px;height:200px;margin:20px auto;border-radius:16px;border:3px solid #fff;box-shadow:0 0 30px rgba(233,69,96,0.3);transition:all .3s}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:400px;margin:20px auto}
+.opt{height:70px;border-radius:12px;border:2px solid rgba(255,255,255,0.2);cursor:pointer;transition:transform .2s,opacity .2s}
+.opt:hover{transform:scale(1.05)}
+.opt:active{transform:scale(0.95)}
+.opt.selected{opacity:0.5;transform:scale(0.9)}
+.msg{font-size:16px;min-height:30px;margin:10px 0}
+.msg.success{color:#4ade80}
+.msg.fail{color:#f87171}
+.btn{background:#e94560;color:#fff;border:none;padding:12px 30px;border-radius:25px;font-size:16px;cursor:pointer;transition:background .3s;display:none}
+.btn:hover{background:#c23152}
+.info{font-size:14px;color:#aaa;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>Tebak Warna</h1>
+<div class="score" id="scoreDisplay">Skor: 0</div>
+<p class="info">Tebak warna yang sesuai dengan kode RGB!</p>
+<div class="color-box" id="colorBox"></div>
+<p class="msg" id="message">Pilih warna yang tepat!</p>
+<div class="options" id="options"></div>
+<button class="btn" id="nextBtn">Game Berikutnya</button>
+<button class="btn" style="background:#64748b;display:none;margin-left:8px" id="exitBtn" onclick="window.top.history.back()">Keluar</button>
+<p style="margin-top:20px;font-size:12px;color:#666" id="loginMsg"></p>
+</div>
+<script>
+// Audio BGM support
+const audioUrl = new URLSearchParams(window.location.search).get('audio');
+let bgm = null;
+let isMuted = false;
+if (audioUrl) {
+    bgm = new Audio(audioUrl);
+    bgm.loop = true;
+    bgm.volume = 0.3;
+    document.addEventListener('click', () => { if (bgm && bgm.paused) bgm.play(); }, { once: true });
+}
+function toggleMute() {
+    isMuted = !isMuted;
+    if (bgm) { bgm.muted = isMuted; bgm[isMuted ? 'pause' : 'play'](); }
+}
+
+const GAME_ID = 1;
+const COLORS = [
+    '#FF0000','#00FF00','#0000FF','#FFFF00','#FF00FF','#00FFFF',
+    '#FF4500','#7B68EE','#DC143C','#00FF7F','#FFD700','#8A2BE2',
+    '#FF6347','#40E0D0','#FF69B4','#32CD32','#FF8C00','#6A5ACD'
+];
+
+let score = 0;
+let targetColor = '';
+let isGameOver = false;
+let answered = false;
+
+function init() {
+    score = 0;
+    isGameOver = false;
+    answered = false;
+    document.getElementById('scoreDisplay').textContent = 'Skor: 0';
+    document.getElementById('nextBtn').style.display = 'none';
+    document.getElementById('exitBtn').style.display = 'none';
+    document.getElementById('message').textContent = 'Pilih warna yang tepat!';
+    document.getElementById('message').className = 'msg';
+    checkLogin();
+    nextRound();
+}
+
+function checkLogin() {
+    const token = localStorage.getItem('auth_token');
+    const msg = document.getElementById('loginMsg');
+    if (!token) {
+        msg.textContent = 'Login untuk menyimpan skor';
+    } else {
+        msg.textContent = 'Skor akan disimpan setelah game selesai';
+    }
+}
+
+function getRandomColor() {
+    return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+
+function rgbToName(hex) {
+    const names = {
+        '#FF0000':'Merah','#00FF00':'Hijau','#0000FF':'Biru','#FFFF00':'Kuning',
+        '#FF00FF':'Magenta','#00FFFF':'Cyan','#FF4500':'Oranye','#7B68EE':'Medium Slate Blue',
+        '#DC143C':'Crimson','#00FF7F':'Spring Green','#FFD700':'Emas','#8A2BE2':'Biru Ungu',
+        '#FF6347':'Tomato','#40E0D0':'Pirus','#FF69B4':'Merah Muda','#32CD32':'Lime',
+        '#FF8C00':'Oranye Tua','#6A5ACD':'Slate Blue'
+    };
+    return names[hex] || hex;
+}
+
+function nextRound() {
+    targetColor = getRandomColor();
+    answered = false;
+    document.getElementById('colorBox').style.backgroundColor = targetColor;
+    document.getElementById('nextBtn').style.display = 'none';
+    document.getElementById('exitBtn').style.display = 'none';
+    document.getElementById('message').textContent = 'Pilih warna yang tepat!';
+    document.getElementById('message').className = 'msg';
+
+    let options = [targetColor];
+    while (options.length < 6) {
+        let c = getRandomColor();
+        if (!options.includes(c)) options.push(c);
+    }
+    options.sort(() => Math.random() - 0.5);
+
+    const container = document.getElementById('options');
+    container.innerHTML = '';
+    options.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'opt';
+        btn.style.backgroundColor = c;
+        btn.dataset.color = c;
+        btn.addEventListener('click', () => selectColor(c, btn));
+        container.appendChild(btn);
+    });
+}
+
+function selectColor(color, btn) {
+    if (answered || isGameOver) return;
+    answered = true;
+
+    document.querySelectorAll('.opt').forEach(b => b.classList.add('selected'));
+
+    if (color === targetColor) {
+        score += 10;
+        document.getElementById('scoreDisplay').textContent = 'Skor: ' + score;
+        document.getElementById('message').textContent = 'Benar! +10 poin';
+        document.getElementById('message').className = 'msg success';
+    } else {
+        document.getElementById('message').textContent = 'Salah! Warna: ' + rgbToName(targetColor);
+        document.getElementById('message').className = 'msg fail';
+        isGameOver = true;
+        document.getElementById('nextBtn').textContent = 'Main Lagi';
+        document.getElementById('nextBtn').style.display = 'inline-block';
+        document.getElementById('exitBtn').style.display = 'inline-block';
+        submitScore(score);
+        return;
+    }
+
+    document.getElementById('nextBtn').textContent = 'Game Berikutnya';
+    document.getElementById('nextBtn').style.display = 'inline-block';
+}
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+    if (isGameOver) {
+        init();
+    } else {
+        nextRound();
+    }
+});
+
+function submitScore(finalScore) {
+    const token = localStorage.getItem('auth_token');
+    if (!token) {
+        document.getElementById('message').textContent += ' (Login untuk menyimpan skor)';
+        return;
+    }
+    fetch('/api/game/score', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            game_id: GAME_ID,
+            score: finalScore,
+            metadata: { level: Math.floor(finalScore / 10) }
+        })
+    })
+    .then(r => r.json())
+    .then(d => {
+        document.getElementById('message').textContent += ' (Skor tersimpan!)';
+    })
+    .catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
